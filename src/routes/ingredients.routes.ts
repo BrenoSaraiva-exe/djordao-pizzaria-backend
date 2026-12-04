@@ -14,6 +14,7 @@ import {
   getIngredientById,
   patchIngredient,
 } from "../services/ingredient.service.js";
+import { ApiError } from "../errors/api-error.js";
 
 const ingredientsRoutes: FastifyPluginAsync = async (app) => {
   const server = app.withTypeProvider<ZodTypeProvider>();
@@ -67,9 +68,7 @@ const ingredientsRoutes: FastifyPluginAsync = async (app) => {
       const data = await getIngredientById(request.params.id);
 
       if (!data) {
-        return reply.status(404).send({
-          message: "Ingredient not found",
-        });
+        throw new ApiError(404, "INGREDIENT_NOT_FOUND", "Ingredient not found");
       }
 
       return reply.status(200).send({
@@ -92,9 +91,7 @@ const ingredientsRoutes: FastifyPluginAsync = async (app) => {
       const data = await patchIngredient(request.params.id, request.body);
 
       if (!data) {
-        return reply.status(404).send({
-          message: "Ingredient not found",
-        });
+        throw new ApiError(404, "INGREDIENT_NOT_FOUND", "Ingredient not found");
       }
 
       return reply.status(200).send({
@@ -116,9 +113,7 @@ const ingredientsRoutes: FastifyPluginAsync = async (app) => {
       const deletedIngredient = await deleteIngredient(request.params.id);
 
       if (!deletedIngredient) {
-        return reply.status(404).send({
-          message: "Ingredient not found",
-        });
+        throw new ApiError(404, "INGREDIENT_NOT_FOUND", "Ingredient not found");
       }
 
       return reply.status(200).send({

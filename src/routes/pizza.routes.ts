@@ -14,6 +14,7 @@ import {
   getPizzaById,
   patchPizza,
 } from "../services/pizza.service.js";
+import { ApiError } from "../errors/api-error.js";
 
 const pizzaRoutes: FastifyPluginAsync = async (app) => {
   const server = app.withTypeProvider<ZodTypeProvider>();
@@ -67,9 +68,7 @@ const pizzaRoutes: FastifyPluginAsync = async (app) => {
       const data = await getPizzaById(request.params.id);
 
       if (!data) {
-        return reply.status(404).send({
-          message: "Pizza not found",
-        });
+        throw new ApiError(404, "PIZZA_NOT_FOUND", "Pizza not found");
       }
 
       return reply.status(200).send({
@@ -91,9 +90,7 @@ const pizzaRoutes: FastifyPluginAsync = async (app) => {
       const deletedPizza = await deletePizza(request.params.id);
 
       if (!deletedPizza) {
-        return reply.status(404).send({
-          message: "Pizza not found",
-        });
+        throw new ApiError(404, "PIZZA_NOT_FOUND", "Pizza not found");
       }
 
       return reply.status(200).send({
@@ -115,9 +112,7 @@ const pizzaRoutes: FastifyPluginAsync = async (app) => {
       const updatedPizza = await patchPizza(request.params.id, request.body);
 
       if (!updatedPizza) {
-        return reply.status(404).send({
-          message: "Pizza not found",
-        });
+        throw new ApiError(404, "PIZZA_NOT_FOUND", "Pizza not found");
       }
 
       return reply.status(200).send({

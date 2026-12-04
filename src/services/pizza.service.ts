@@ -1,4 +1,4 @@
-import { asc, eq, ilike, count, and } from "drizzle-orm";
+import { asc, eq, ilike, count, and, inArray } from "drizzle-orm";
 
 import { db } from "../db/index.js";
 import { pizzas } from "../db/schema/pizzas.js";
@@ -12,6 +12,7 @@ import { pizzaDetails } from "../db/schema/pizza-details.js";
 import { getPagination, getPaginationMeta } from "../utils/pagination.js";
 import { pizzaIngredients } from "../db/schema/pizza-ingredients.js";
 import { ingredients } from "../db/schema/index.js";
+import { ApiError } from "../errors/api-error.js";
 
 export async function getAllPizzas(query: ListPizzasQuery) {
   const { page, limit, offset } = getPagination(query);
@@ -103,6 +104,41 @@ export async function createPizza(input: CreatePizzaInput) {
     const { preparationTime, ingredients: ingredientIds, price, ...pizzaInput } =
       input;
 
+    const [category] = await tx
+      .select({ id: categories.id })
+      .from(categories)
+      .where(eq(categories.id, pizzaInput.categoryId));
+
+    if (!category) {
+      throw new ApiError(
+        400,
+        "CATEGORY_NOT_FOUND",
+        `Category ${pizzaInput.categoryId} does not exist`,
+        { categoryId: pizzaInput.categoryId },
+      );
+    }
+
+    const existingIngredients = await tx
+      .select({ id: ingredients.id })
+      .from(ingredients)
+      .where(inArray(ingredients.id, ingredientIds));
+    const existingIngredientIds = new Set(
+      existingIngredients.map(({ id }) => id),
+    );
+    const missingIngredientIds = ingredientIds.filter(
+      (ingredientId: CreatePizzaInput["ingredients"][number]) =>
+        !existingIngredientIds.has(ingredientId),
+    );
+
+    if (missingIngredientIds.length > 0) {
+      throw new ApiError(
+        400,
+        "INGREDIENTS_NOT_FOUND",
+        "One or more ingredients do not exist",
+        { ingredientIds: missingIngredientIds },
+      );
+    }
+
     const [pizza] = await tx
       .insert(pizzas)
       .values({
@@ -147,6 +183,54 @@ export async function patchPizza(id: number, input: UpdatePizzaInput) {
       price,
       ...pizzaInput
     } = input;
+
+    const [existingPizza] = await tx
+      .select({ id: pizzas.id })
+      .from(pizzas)
+      .where(eq(pizzas.id, id));
+
+    if (!existingPizza) {
+      return false;
+    }
+
+    if (pizzaInput.categoryId !== undefined) {
+      const [category] = await tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(eq(categories.id, pizzaInput.categoryId));
+
+      if (!category) {
+        throw new ApiError(
+          400,
+          "CATEGORY_NOT_FOUND",
+          `Category ${pizzaInput.categoryId} does not exist`,
+          { categoryId: pizzaInput.categoryId },
+        );
+      }
+    }
+
+    if (ingredientIds !== undefined) {
+      const existingIngredients = await tx
+        .select({ id: ingredients.id })
+        .from(ingredients)
+        .where(inArray(ingredients.id, ingredientIds));
+      const existingIngredientIds = new Set(
+        existingIngredients.map(({ id }) => id),
+      );
+      const missingIngredientIds = ingredientIds.filter(
+        (ingredientId: CreatePizzaInput["ingredients"][number]) =>
+          !existingIngredientIds.has(ingredientId),
+      );
+
+      if (missingIngredientIds.length > 0) {
+        throw new ApiError(
+          400,
+          "INGREDIENTS_NOT_FOUND",
+          "One or more ingredients do not exist",
+          { ingredientIds: missingIngredientIds },
+        );
+      }
+    }
 
     const [pizza] = await tx
       .update(pizzas)
